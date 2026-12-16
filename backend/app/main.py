@@ -6,7 +6,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.api.middleware import request_context
-from app.api.routes import auth, health, venues
+from app.api.routes import auth, bookings, health, venues
 from app.core.config import get_settings
 from app.core.context import request_id_var
 from app.core.db import engine
@@ -67,3 +67,5 @@ async def unhandled_error_handler(_: Request, exc: Exception) -> JSONResponse:
 app.include_router(health.router)
 app.include_router(auth.router)
 app.include_router(venues.router)
+app.include_router(venues.ws_router)
+app.include_router(bookings.router)

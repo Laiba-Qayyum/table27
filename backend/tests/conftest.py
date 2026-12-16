@@ -25,7 +25,7 @@ from app.main import app  # noqa: E402
 from app.seed import seed_venues  # noqa: E402
 
 # Tables wiped between tests; venues/tables are seeded once and kept.
-PER_TEST_TABLES = ["audit_logs", "refresh_tokens", "users"]
+PER_TEST_TABLES = ["audit_logs", "bookings", "refresh_tokens", "users"]
 
 
 def _migrate() -> None:

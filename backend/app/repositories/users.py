@@ -20,7 +20,10 @@ async def get_by_id(session: AsyncSession, user_id: uuid.UUID) -> User | None:
 async def lock_by_id(session: AsyncSession, user_id: uuid.UUID) -> User | None:
     """SELECT ... FOR UPDATE: serialises concurrent hold attempts by the same user."""
     user: User | None = await session.scalar(
-        select(User).where(User.id == user_id).with_for_update()
+        select(User)
+        .where(User.id == user_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     return user
 
@@ -43,7 +46,10 @@ async def get_refresh_token_for_update(
     session: AsyncSession, token_hash: str
 ) -> RefreshToken | None:
     token: RefreshToken | None = await session.scalar(
-        select(RefreshToken).where(RefreshToken.token_hash == token_hash).with_for_update()
+        select(RefreshToken)
+        .where(RefreshToken.token_hash == token_hash)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     return token
 

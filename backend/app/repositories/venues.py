@@ -32,6 +32,9 @@ async def get_table(session: AsyncSession, table_id: uuid.UUID) -> VenueTable | 
 async def lock_table(session: AsyncSession, table_id: uuid.UUID) -> VenueTable | None:
     """SELECT ... FOR UPDATE on the table row: the serialisation point for booking it."""
     table: VenueTable | None = await session.scalar(
-        select(VenueTable).where(VenueTable.id == table_id).with_for_update()
+        select(VenueTable)
+        .where(VenueTable.id == table_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     return table

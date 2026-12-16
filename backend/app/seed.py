@@ -106,9 +106,7 @@ async def main() -> None:
         # Demo accounts only exist when their passwords are provided via env (see .env.example).
         await seed_user(session, "admin@example.com", os.getenv("SEED_ADMIN_PASSWORD"), Role.ADMIN)
         if settings.environment != "production":
-            await seed_user(
-                session, "demo@example.com", os.getenv("SEED_DEMO_PASSWORD"), Role.USER
-            )
+            await seed_user(session, "demo@example.com", os.getenv("SEED_DEMO_PASSWORD"), Role.USER)
         await session.commit()
     await engine.dispose()
     print(f"seed: {created} venue(s) created")
