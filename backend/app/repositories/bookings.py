@@ -5,7 +5,7 @@ from datetime import datetime
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import ACTIVE_STATUSES, Booking, BookingStatus, VenueTable
+from app.models import ACTIVE_STATUSES, Booking, BookingStatus, Venue, VenueTable
 
 
 async def get(session: AsyncSession, booking_id: uuid.UUID) -> Booking | None:
@@ -47,12 +47,18 @@ async def count_live_holds(session: AsyncSession, user_id: uuid.UUID, now: datet
     return count or 0
 
 
-async def list_for_user(session: AsyncSession, user_id: uuid.UUID) -> Sequence[Booking]:
-    return (
-        await session.scalars(
-            select(Booking).where(Booking.user_id == user_id).order_by(Booking.created_at.desc())
-        )
-    ).all()
+async def list_for_user(
+    session: AsyncSession, user_id: uuid.UUID
+) -> list[tuple[Booking, str, str, str]]:
+    """(booking, venue name, venue slug, table label), newest first."""
+    rows = await session.execute(
+        select(Booking, Venue.name, Venue.slug, VenueTable.label)
+        .join(VenueTable, VenueTable.id == Booking.table_id)
+        .join(Venue, Venue.id == VenueTable.venue_id)
+        .where(Booking.user_id == user_id)
+        .order_by(Booking.created_at.desc())
+    )
+    return [(b, name, slug, label) for b, name, slug, label in rows.all()]
 
 
 async def lock_expired_holds(session: AsyncSession, now: datetime, limit: int) -> Sequence[Booking]:

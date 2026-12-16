@@ -33,3 +33,9 @@ class QueueStatusOut(BaseModel):
 class TableState(BaseModel):
     table_id: uuid.UUID
     state: Literal["available", "held", "booked"]
+
+
+class BookingSummary(BookingOut):
+    venue_name: str
+    venue_slug: str
+    table_label: str

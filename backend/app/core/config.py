@@ -48,6 +48,7 @@ class Settings(BaseSettings):
     public_base_url: str = "http://localhost:8080"
     currency: str = "aed"
 
+    turnstile_site_key: str = ""  # public
     turnstile_secret_key: str = ""  # empty = verification disabled (dev/test only)
 
     rate_limit_auth_per_minute: int = 10

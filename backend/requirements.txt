@@ -10,6 +10,7 @@ argon2-cffi==23.1.0
 pyjwt==2.10.1
 redis==5.2.1
 celery==5.4.0
+kombu==5.4.2  # pinned: newer kombu requires redis-py 6
 structlog==24.4.0
 prometheus-client==0.21.1
 stripe==11.4.1

@@ -11,7 +11,6 @@ between these code paths.
 """
 
 import uuid
-from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
@@ -113,7 +112,9 @@ async def get_for_actor(
     return booking
 
 
-async def list_for_user(session: AsyncSession, user_id: uuid.UUID) -> Sequence[Booking]:
+async def list_for_user(
+    session: AsyncSession, user_id: uuid.UUID
+) -> list[tuple[Booking, str, str, str]]:
     return await bookings_repo.list_for_user(session, user_id)
 
 

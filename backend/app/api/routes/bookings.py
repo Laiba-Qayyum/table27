@@ -3,7 +3,7 @@ import uuid
 from fastapi import APIRouter, status
 
 from app.api.deps import CurrentUser, SessionDep
-from app.schemas.booking import BookingOut, HoldRequest
+from app.schemas.booking import BookingOut, BookingSummary, HoldRequest
 from app.services import bookings as booking_service
 
 router = APIRouter(prefix="/api", tags=["bookings"])
@@ -16,10 +16,16 @@ async def create_hold(body: HoldRequest, user: CurrentUser, session: SessionDep)
 
 
 @router.get("/bookings")
-async def my_bookings(user: CurrentUser, session: SessionDep) -> list[BookingOut]:
+async def my_bookings(user: CurrentUser, session: SessionDep) -> list[BookingSummary]:
+    rows = await booking_service.list_for_user(session, user.user_id)
     return [
-        BookingOut.model_validate(b)
-        for b in await booking_service.list_for_user(session, user.user_id)
+        BookingSummary(
+            **BookingOut.model_validate(b).model_dump(),
+            venue_name=venue_name,
+            venue_slug=venue_slug,
+            table_label=label,
+        )
+        for b, venue_name, venue_slug, label in rows
     ]
 
 
