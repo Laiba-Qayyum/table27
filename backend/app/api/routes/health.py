@@ -1,9 +1,10 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from app.core.config import get_settings
 from app.core.db import engine
+from app.core.metrics import render
 from app.core.redis import redis_client
 
 router = APIRouter(tags=["health"])
@@ -43,3 +44,10 @@ async def public_config() -> dict[str, str]:
         "turnstile_site_key": settings.turnstile_site_key,
         "payment_provider": settings.payment_provider,
     }
+
+
+@router.get("/metrics", include_in_schema=False)
+async def metrics() -> Response:
+    """Scraped by Prometheus on the internal network; nginx returns 404 for it publicly."""
+    body, content_type = render()
+    return Response(body, media_type=content_type)

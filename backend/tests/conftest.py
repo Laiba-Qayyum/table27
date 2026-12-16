@@ -10,6 +10,9 @@ os.environ["DATABASE_URL"] = _base_url.rsplit("/", 1)[0] + "/table27_test"
 os.environ["ENVIRONMENT"] = "test"
 os.environ["TURNSTILE_SECRET_KEY"] = ""
 os.environ["PAYMENT_PROVIDER"] = "mock"
+# The suite signs up hundreds of users from one IP; STRIDE tests lower these explicitly.
+os.environ["RATE_LIMIT_AUTH_PER_MINUTE"] = "100000"
+os.environ["RATE_LIMIT_HOLD_PER_MINUTE"] = "100000"
 
 from collections.abc import AsyncIterator  # noqa: E402
 

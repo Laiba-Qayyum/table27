@@ -5,7 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from app.api.middleware import request_context
+from app.api.middleware import request_context, security_headers
 from app.api.routes import admin, auth, bookings, health, payments, venues
 from app.core.config import get_settings
 from app.core.context import request_id_var
@@ -36,7 +36,8 @@ app = FastAPI(
     redoc_url=None,
 )
 
-app.middleware("http")(request_context)
+app.middleware("http")(security_headers)
+app.middleware("http")(request_context)  # outermost: wraps everything, incl. headers
 
 
 def _error(status: int, code: str, message: str, **extra: object) -> JSONResponse:

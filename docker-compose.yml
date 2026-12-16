@@ -6,9 +6,9 @@ x-api-env: &api-env
   ENVIRONMENT: ${ENVIRONMENT:-development}
   DATABASE_URL: postgresql+asyncpg://table27:table27@postgres:5432/table27
   REDIS_URL: redis://redis:6379/0
-  JWT_SECRET: ${JWT_SECRET:-dev-only-jwt-secret-change-me}
-  TICKET_HMAC_SECRET: ${TICKET_HMAC_SECRET:-dev-only-ticket-secret-change-me}
-  MOCK_WEBHOOK_SECRET: ${MOCK_WEBHOOK_SECRET:-dev-only-mock-webhook-secret}
+  JWT_SECRET: ${JWT_SECRET:-dev-only-jwt-secret-change-me-32-bytes-min}
+  TICKET_HMAC_SECRET: ${TICKET_HMAC_SECRET:-dev-only-ticket-secret-change-me-32-bytes-min}
+  MOCK_WEBHOOK_SECRET: ${MOCK_WEBHOOK_SECRET:-dev-only-mock-webhook-secret-32-bytes-min}
   PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-mock}
   STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
   STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
@@ -17,6 +17,9 @@ x-api-env: &api-env
   SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-dev-only-demo-pass}
   TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
   PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8080}
+  # Raised only for load tests (one k6 container = one IP); see loadtest/README.md.
+  RATE_LIMIT_AUTH_PER_MINUTE: ${RATE_LIMIT_AUTH_PER_MINUTE:-10}
+  RATE_LIMIT_HOLD_PER_MINUTE: ${RATE_LIMIT_HOLD_PER_MINUTE:-20}
   ALLOWED_ORIGINS: '["${PUBLIC_BASE_URL:-http://localhost:8080}"]'
 
 services:
@@ -81,6 +84,35 @@ services:
     ports:
       - "8080:8080"
     depends_on: [api, web]
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "127.0.0.1:9090:9090"
+    depends_on: [api]
+
+  grafana:
+    image: grafana/grafana:11.3.1
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"   # local demo only; bound to 127.0.0.1
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:3001:3000"
+    depends_on: [prometheus]
+
+  k6:
+    image: grafana/k6:0.55.0
+    profiles: [loadtest]   # not started by `docker compose up`
+    volumes:
+      - ./loadtest:/loadtest
+    working_dir: /loadtest/k6
+    depends_on: [nginx]
 
 volumes:
   pgdata:

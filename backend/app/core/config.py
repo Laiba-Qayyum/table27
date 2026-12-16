@@ -8,9 +8,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # boot with any of them when ENVIRONMENT=production.
 DEV_ONLY_SECRETS = frozenset(
     {
-        "dev-only-jwt-secret-change-me",
-        "dev-only-ticket-secret-change-me",
-        "dev-only-mock-webhook-secret",
+        "dev-only-jwt-secret-change-me-32-bytes-min",
+        "dev-only-ticket-secret-change-me-32-bytes-min",
+        "dev-only-mock-webhook-secret-32-bytes-min",
     }
 )
 
@@ -26,14 +26,16 @@ class Settings(BaseSettings):
     db_max_overflow: int = 10
     redis_url: str = "redis://redis:6379/0"
 
-    jwt_secret: str = Field(default="dev-only-jwt-secret-change-me", min_length=16)
+    jwt_secret: str = Field(default="dev-only-jwt-secret-change-me-32-bytes-min", min_length=32)
     jwt_issuer: str = "table27"
     access_token_ttl_seconds: int = 600  # 10 minutes
     refresh_token_ttl_seconds: int = 60 * 60 * 24 * 7
     cookie_secure: bool = False  # True behind HTTPS
     allowed_origins: list[str] = ["http://localhost:8080"]
 
-    ticket_hmac_secret: str = Field(default="dev-only-ticket-secret-change-me", min_length=16)
+    ticket_hmac_secret: str = Field(
+        default="dev-only-ticket-secret-change-me-32-bytes-min", min_length=32
+    )
 
     hold_ttl_seconds: int = 300
     max_active_holds_per_user: int = 2
@@ -44,7 +46,9 @@ class Settings(BaseSettings):
     payment_provider: Literal["mock", "stripe"] = "mock"
     stripe_secret_key: str = ""
     stripe_webhook_secret: str = ""
-    mock_webhook_secret: str = "dev-only-mock-webhook-secret"  # noqa: S105 (rejected in prod)
+    mock_webhook_secret: str = Field(
+        default="dev-only-mock-webhook-secret-32-bytes-min", min_length=32
+    )  # rejected in prod
     public_base_url: str = "http://localhost:8080"
     currency: str = "aed"
 

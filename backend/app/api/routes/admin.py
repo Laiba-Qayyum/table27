@@ -4,6 +4,7 @@ from fastapi import APIRouter, Query
 from sqlalchemy import func, select
 
 from app.api.deps import AdminUser, SessionDep
+from app.core.metrics import TICKET_SCANS
 from app.models import AuditLog, Booking, BookingStatus, Payment, PaymentStatus, Ticket
 from app.schemas.payment import ScanOut, ScanRequest
 from app.services import tickets as ticket_service
@@ -14,6 +15,7 @@ router = APIRouter(prefix="/api/admin", tags=["admin"])
 @router.post("/scan")
 async def scan_ticket(body: ScanRequest, admin: AdminUser, session: SessionDep) -> ScanOut:
     outcome = await ticket_service.scan(session, admin, body.payload)
+    TICKET_SCANS.labels(outcome.result).inc()
     return ScanOut(
         result=outcome.result,
         venue_name=outcome.venue_name,

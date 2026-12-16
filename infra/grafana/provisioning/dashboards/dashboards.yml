@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: table27
+    folder: Table27
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards

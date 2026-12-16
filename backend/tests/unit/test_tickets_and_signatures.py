@@ -43,7 +43,9 @@ def test_ticket_id_swap_rejected() -> None:
 
 def test_ticket_signed_with_other_key_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     tid = uuid.uuid4()
-    monkeypatch.setattr(get_settings(), "ticket_hmac_secret", "attacker-key-0000000000")
+    monkeypatch.setattr(
+        get_settings(), "ticket_hmac_secret", "attacker-key-00000000000000000000000000"
+    )
     forged = tickets.sign(tid)
     monkeypatch.undo()
     assert tickets.verify(forged) is None

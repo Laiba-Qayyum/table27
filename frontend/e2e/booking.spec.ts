@@ -107,3 +107,26 @@ test("security headers and CSP are present on pages", async ({ page }) => {
   expect(headers["x-content-type-options"]).toBe("nosniff");
   expect(headers["x-frame-options"]).toBe("DENY");
 });
+
+test("STRIDE S7: login redirect cannot send users to another site", async ({ page, baseURL }) => {
+  const email = uniqueEmail("redirect");
+  await page.goto("/login?next=//evil.example/phish");
+  await page.getByTestId("toggle-mode").click();
+  await page.getByTestId("email").fill(email);
+  await page.getByTestId("password").fill(PASSWORD);
+  await page.getByTestId("submit").click();
+  await expect(page.getByTestId("nav-bookings")).toBeVisible();
+  expect(new URL(page.url()).origin).toBe(new URL(baseURL as string).origin);
+});
+
+test("STRIDE I6: injected markup is rendered as text, not executed", async ({ page }) => {
+  // React escapes text; the CSP would block inline script even if it did not.
+  let dialog = false;
+  page.on("dialog", () => (dialog = true));
+  await page.goto("/login?next=%22%3E%3Cscript%3Ealert(1)%3C/script%3E");
+  await page.getByTestId("email").fill("<img src=x onerror=alert(1)>@example.com");
+  await page.getByTestId("password").fill("<script>alert(1)</script>");
+  await page.getByTestId("submit").click();
+  await page.waitForTimeout(500);
+  expect(dialog).toBe(false);
+});

@@ -54,7 +54,7 @@ def test_token_signed_with_other_secret_rejected() -> None:
             "iat": datetime.now(UTC),
             "exp": datetime.now(UTC) + timedelta(hours=1),
         },
-        key="attacker-chosen-secret-value",
+        key="attacker-chosen-secret-value-attacker-chosen",
         algorithm="HS256",
     )
     assert security.decode_access_token(forged) is None

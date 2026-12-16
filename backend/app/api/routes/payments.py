@@ -7,6 +7,7 @@ from app.api.deps import CurrentUser, SessionDep
 from app.core.config import get_settings
 from app.core.errors import DomainError, NotFound
 from app.core.logging import get_logger
+from app.core.metrics import PAYMENT_EVENTS
 from app.models import Payment
 from app.schemas.payment import PaymentOut, TicketOut
 from app.services import bookings as booking_service
@@ -98,6 +99,7 @@ async def _handle_webhook(
         raise BadSignature("Invalid webhook signature") from exc
     outcome = await payment_service.process_event(session, provider.name, event)
     log.info("webhook_processed", provider=provider.name, event_id=event.id, outcome=outcome)
+    PAYMENT_EVENTS.labels(outcome).inc()
     return {"status": outcome}
 
 

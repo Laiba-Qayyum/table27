@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.errors import Conflict, Forbidden, LimitExceeded, NotFound
 from app.core.logging import get_logger
+from app.core.metrics import HOLD_ATTEMPTS
 from app.core.security import AccessClaims
 from app.models import Booking, BookingStatus, Role
 from app.repositories import bookings as bookings_repo
@@ -60,6 +61,7 @@ async def create_hold(session: AsyncSession, user_id: uuid.UUID, table_id: uuid.
 
     if await bookings_repo.active_for_table(session, table_id):
         await session.rollback()
+        HOLD_ATTEMPTS.labels("conflict").inc()
         raise Conflict("Sorry, this table was just taken")
 
     now = now_utc()
@@ -68,6 +70,7 @@ async def create_hold(session: AsyncSession, user_id: uuid.UUID, table_id: uuid.
         >= settings.max_active_holds_per_user
     ):
         await session.rollback()
+        HOLD_ATTEMPTS.labels("user_limit").inc()
         raise LimitExceeded(
             f"You can hold at most {settings.max_active_holds_per_user} tables at once"
         )
@@ -86,6 +89,7 @@ async def create_hold(session: AsyncSession, user_id: uuid.UUID, table_id: uuid.
     except IntegrityError as exc:  # the constraint backstop; unreachable while locks hold
         await session.rollback()
         log.error("double_booking_blocked_by_constraint", table_id=str(table_id))
+        HOLD_ATTEMPTS.labels("constraint_backstop").inc()
         raise Conflict("Sorry, this table was just taken") from exc
 
     audit.record(
@@ -97,6 +101,7 @@ async def create_hold(session: AsyncSession, user_id: uuid.UUID, table_id: uuid.
         table_id=str(table_id),
     )
     await session.commit()
+    HOLD_ATTEMPTS.labels("success").inc()
     await realtime.publish_table_state(table.venue_id, table_id, "held")
     return booking
 

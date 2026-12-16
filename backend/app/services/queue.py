@@ -19,6 +19,7 @@ from typing import cast
 
 from app.core.config import get_settings
 from app.core.logging import get_logger
+from app.core.metrics import DEGRADED
 from app.core.redis import redis_client
 
 log = get_logger(__name__)
@@ -82,6 +83,7 @@ async def join_or_poll(venue_id: uuid.UUID, user_id: uuid.UUID) -> QueueStatus:
         return QueueStatus(admitted=bool(admitted), position=int(position))
     except Exception as exc:
         log.warning("queue_unavailable_fail_open", error=type(exc).__name__)
+        DEGRADED.labels("redis_queue").inc()
         return QueueStatus(admitted=True, position=0, degraded=True)
 
 
@@ -90,5 +92,6 @@ async def is_admitted(venue_id: uuid.UUID, user_id: uuid.UUID) -> bool:
         expiry = await redis_client.zscore(_keys(venue_id)[2], str(user_id))
     except Exception as exc:
         log.warning("queue_unavailable_fail_open", error=type(exc).__name__)
+        DEGRADED.labels("redis_queue").inc()
         return True
     return expiry is not None and expiry > time.time()

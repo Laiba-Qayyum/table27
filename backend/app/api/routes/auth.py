@@ -4,10 +4,12 @@ from fastapi import APIRouter, Cookie, Depends, Response, status
 
 from app.api.deps import CurrentUser, SessionDep, csrf_protect
 from app.core.config import get_settings
+from app.core.context import client_ip_var
 from app.core.errors import NotFound, Unauthorized
 from app.repositories import users as users_repo
 from app.schemas.auth import AuthResponse, Credentials, UserOut
 from app.services import auth as auth_service
+from app.services import rate_limit, turnstile
 from app.services.auth import TokenPair
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -35,13 +37,25 @@ def _respond(response: Response, tokens: TokenPair) -> AuthResponse:
     )
 
 
+async def _guard(bucket: str, body: Credentials) -> None:
+    """Rate limit per IP and per target email (stops both spraying and focused guessing),
+    then the human check. Both fail closed if their backing service is down."""
+    limit = get_settings().rate_limit_auth_per_minute
+    ip = client_ip_var.get() or "unknown"
+    await rate_limit.check(f"{bucket}:ip", ip, limit, fail_closed=True)
+    await rate_limit.check(f"{bucket}:email", body.email.lower(), limit, fail_closed=True)
+    await turnstile.verify(body.turnstile_token, ip)
+
+
 @router.post("/signup", status_code=status.HTTP_201_CREATED)
 async def signup(body: Credentials, session: SessionDep, response: Response) -> AuthResponse:
+    await _guard("signup", body)
     return _respond(response, await auth_service.signup(session, body.email, body.password))
 
 
 @router.post("/login")
 async def login(body: Credentials, session: SessionDep, response: Response) -> AuthResponse:
+    await _guard("login", body)
     return _respond(response, await auth_service.login(session, body.email, body.password))
 
 

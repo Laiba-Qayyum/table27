@@ -36,3 +36,7 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
 testpaths = ["tests"]
 markers = ["race: concurrency stress tests"]
+filterwarnings = [
+    # Third-party notice about starlette's own TestClient (used only for the WebSocket test).
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated",
+]

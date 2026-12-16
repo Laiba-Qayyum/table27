@@ -8,6 +8,7 @@ import json
 import uuid
 
 from app.core.logging import get_logger
+from app.core.metrics import DEGRADED
 from app.core.redis import redis_client
 
 log = get_logger(__name__)
@@ -23,3 +24,4 @@ async def publish_table_state(venue_id: uuid.UUID, table_id: uuid.UUID, state: s
         await redis_client.publish(venue_channel(venue_id), message)
     except Exception as exc:
         log.warning("realtime_publish_failed", error=type(exc).__name__)
+        DEGRADED.labels("redis_pubsub").inc()
