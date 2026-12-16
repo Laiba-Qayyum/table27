@@ -1,0 +1,59 @@
+# Local development / demo stack. `docker compose up` works with no .env file:
+# every secret below falls back to a value prefixed "dev-only", which the API refuses
+# to accept when ENVIRONMENT=production.
+
+x-api-env: &api-env
+  ENVIRONMENT: ${ENVIRONMENT:-development}
+  DATABASE_URL: postgresql+asyncpg://table27:table27@postgres:5432/table27
+  REDIS_URL: redis://redis:6379/0
+  JWT_SECRET: ${JWT_SECRET:-dev-only-jwt-secret-change-me}
+  TICKET_HMAC_SECRET: ${TICKET_HMAC_SECRET:-dev-only-ticket-secret-change-me}
+  MOCK_WEBHOOK_SECRET: ${MOCK_WEBHOOK_SECRET:-dev-only-mock-webhook-secret}
+  PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-mock}
+  STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+  STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+  TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+  SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-dev-only-admin-pass}
+  SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-dev-only-demo-pass}
+
+services:
+  postgres:
+    image: postgres:16.6-alpine
+    environment:
+      POSTGRES_USER: table27
+      POSTGRES_PASSWORD: table27  # only reachable on the internal compose network
+      POSTGRES_DB: table27
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U table27 -d table27"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: ./backend
+    environment: *api-env
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/live')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:

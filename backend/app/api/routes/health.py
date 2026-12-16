@@ -1,0 +1,34 @@
+from fastapi import APIRouter
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+
+from app.core.db import engine
+from app.core.redis import redis_client
+
+router = APIRouter(tags=["health"])
+
+
+@router.get("/health/live")
+async def live() -> dict[str, str]:
+    """Process is up. Used by the container healthcheck."""
+    return {"status": "ok"}
+
+
+@router.get("/health/ready")
+async def ready() -> JSONResponse:
+    """Dependencies reachable. Postgres is required; Redis is degraded-but-serving."""
+    checks: dict[str, str] = {}
+    try:
+        async with engine.connect() as conn:
+            await conn.execute(text("SELECT 1"))
+        checks["postgres"] = "ok"
+    except Exception:
+        checks["postgres"] = "down"
+    try:
+        await redis_client.ping()
+        checks["redis"] = "ok"
+    except Exception:
+        checks["redis"] = "down"
+    healthy = checks["postgres"] == "ok"
+    status = "ok" if healthy and checks["redis"] == "ok" else ("degraded" if healthy else "down")
+    return JSONResponse({"status": status, "checks": checks}, status_code=200 if healthy else 503)
