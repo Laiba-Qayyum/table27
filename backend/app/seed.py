@@ -54,10 +54,13 @@ VENUES = [
 
 
 def _tables(venue_id: uuid.UUID, zones: list[tuple[str, int, int, int, int]]) -> list[VenueTable]:
+    """Lay rows out evenly from front (fireworks side, top) to back, zone after zone."""
+    total_rows = sum(rows for _, rows, _, _, _ in zones)
     tables: list[VenueTable] = []
-    band_height = 80 // len(zones)
-    for z_index, (zone, rows, cols, capacity, price_aed) in enumerate(zones):
+    row_index = 0
+    for zone, rows, cols, capacity, price_aed in zones:
         for r in range(rows):
+            y = 18 + (70 * row_index) // max(total_rows - 1, 1)
             for c in range(cols):
                 tables.append(
                     VenueTable(
@@ -68,9 +71,10 @@ def _tables(venue_id: uuid.UUID, zones: list[tuple[str, int, int, int, int]]) ->
                         price_cents=price_aed * 100,
                         zone=zone,
                         x=10 + (80 * c) // max(cols - 1, 1),
-                        y=10 + z_index * band_height + (band_height * r) // max(rows, 1),
+                        y=y,
                     )
                 )
+            row_index += 1
     return tables
 
 

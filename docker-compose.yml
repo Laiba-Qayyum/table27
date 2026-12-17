@@ -116,5 +116,16 @@ services:
     working_dir: /loadtest/k6
     depends_on: [nginx]
 
+  # Forwards Stripe test-mode webhooks to the API. Only with real test keys:
+  #   docker compose --profile stripe up
+  stripe-cli:
+    image: stripe/stripe-cli:v1.56.4
+    profiles: [stripe]
+    command: ["listen", "--forward-to", "http://nginx:8080/api/webhooks/stripe",
+              "--events", "checkout.session.completed,checkout.session.expired"]
+    environment:
+      STRIPE_API_KEY: ${STRIPE_SECRET_KEY:-}
+    depends_on: [nginx]
+
 volumes:
   pgdata:

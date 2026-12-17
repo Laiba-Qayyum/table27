@@ -15,16 +15,17 @@ export function Nav() {
         <Link href="/" className="font-display text-xl tracking-wide text-gold">
           Table<span className="text-zinc-100">27</span>
         </Link>
-        <div className="flex items-center gap-2 text-sm">
+        <div className="flex items-center gap-1.5 whitespace-nowrap text-sm sm:gap-2">
           {user?.role === "admin" && (
             <>
-              <Link href="/admin" className="btn-ghost px-3 py-1.5">Admin</Link>
-              <Link href="/admin/scan" className="btn-ghost px-3 py-1.5">Scan</Link>
+              <Link href="/admin" className="btn-ghost px-2.5 py-1.5 sm:px-3">Admin</Link>
+              <Link href="/admin/scan" className="btn-ghost px-2.5 py-1.5 sm:px-3">Scan</Link>
             </>
           )}
           {user && (
-            <Link href="/bookings" className="btn-ghost px-3 py-1.5" data-testid="nav-bookings">
-              My bookings
+            <Link href="/bookings" className="btn-ghost px-2.5 py-1.5 sm:px-3" data-testid="nav-bookings">
+              <span className="sm:hidden">Bookings</span>
+              <span className="hidden sm:inline">My bookings</span>
             </Link>
           )}
           {ready && !user && (
@@ -32,13 +33,18 @@ export function Nav() {
           )}
           {user && (
             <button
-              className="btn-ghost px-3 py-1.5"
+              className="btn-ghost px-2.5 py-1.5 sm:px-3"
+              aria-label="Sign out"
+              title="Sign out"
               onClick={async () => {
                 await signOut();
                 router.push("/");
               }}
             >
-              Sign out
+              <svg className="h-4 w-4 sm:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <span className="hidden sm:inline">Sign out</span>
             </button>
           )}
         </div>
