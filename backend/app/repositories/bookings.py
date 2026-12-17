@@ -34,6 +34,22 @@ async def active_for_table(session: AsyncSession, table_id: uuid.UUID) -> Bookin
     return booking
 
 
+async def has_live_booking(session: AsyncSession, table_id: uuid.UUID, now: datetime) -> bool:
+    """Lock-free read: is the table confirmed or under a hold that has not expired?"""
+    found = await session.scalar(
+        select(Booking.id)
+        .where(
+            Booking.table_id == table_id,
+            or_(
+                Booking.status == BookingStatus.CONFIRMED,
+                and_(Booking.status == BookingStatus.HELD, Booking.hold_expires_at > now),
+            ),
+        )
+        .limit(1)
+    )
+    return found is not None
+
+
 async def count_live_holds(session: AsyncSession, user_id: uuid.UUID, now: datetime) -> int:
     count = await session.scalar(
         select(func.count())

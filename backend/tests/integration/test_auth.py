@@ -131,3 +131,26 @@ async def test_logout_revokes_refresh_token(client: AsyncClient) -> None:
 async def test_me_requires_token(client: AsyncClient) -> None:
     assert (await client.get("/api/auth/me")).status_code == 401
     assert (await client.get("/api/auth/me", headers=bearer("garbage"))).status_code == 401
+
+
+async def test_old_password_hashes_are_upgraded_on_login(client: AsyncClient) -> None:
+    from argon2 import PasswordHasher
+
+    from app.core import security
+
+    await signup(client, "legacy@example.com")
+    legacy = PasswordHasher(time_cost=3, memory_cost=65_536, parallelism=4)
+    async with SessionFactory() as s:
+        user = await s.scalar(select(User).where(User.email == "legacy@example.com"))
+        assert user is not None
+        user.password_hash = legacy.hash("correct-horse-battery")
+        await s.commit()
+    r = await client.post(
+        "/api/auth/login",
+        json={"email": "legacy@example.com", "password": "correct-horse-battery"},
+    )
+    assert r.status_code == 200
+    async with SessionFactory() as s:
+        user = await s.scalar(select(User).where(User.email == "legacy@example.com"))
+    assert user is not None and not security.needs_rehash(user.password_hash)
+    assert "m=19456,t=2,p=1" in user.password_hash

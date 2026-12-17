@@ -22,8 +22,12 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
 
     database_url: str = "postgresql+asyncpg://table27:table27@postgres:5432/table27"
-    db_pool_size: int = 20
-    db_max_overflow: int = 10
+    # Per uvicorn worker process. 4 workers x (10 + 5) = 60 connections, under Postgres's
+    # default max_connections=100 with room for the Celery worker and migrations.
+    db_pool_size: int = 10
+    db_max_overflow: int = 5
+    # Wait at most this long for a pooled connection, then shed load with 503.
+    db_pool_timeout_seconds: float = 5.0
     redis_url: str = "redis://redis:6379/0"
 
     jwt_secret: str = Field(default="dev-only-jwt-secret-change-me-32-bytes-min", min_length=32)

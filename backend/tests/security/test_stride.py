@@ -389,3 +389,18 @@ async def test_E5_websocket_from_foreign_origin_refused() -> None:
         ) as ws:
             ws.receive_text()
     assert exc.value.code == 4403
+
+
+async def test_D4_database_overload_returns_503_not_500(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sqlalchemy.exc import TimeoutError as PoolTimeout
+
+    from app.repositories import venues as venues_repo
+
+    async def pool_exhausted(*_: object) -> None:
+        raise PoolTimeout("QueuePool limit reached")
+
+    monkeypatch.setattr(venues_repo, "list_all", pool_exhausted)
+    r = await client.get("/api/venues")
+    assert r.status_code == 503 and r.headers["retry-after"] == "2"

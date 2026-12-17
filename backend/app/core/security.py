@@ -1,5 +1,6 @@
 """Password hashing (Argon2id), access tokens (JWT, HS256) and refresh tokens (opaque)."""
 
+import asyncio
 import hashlib
 import secrets
 import uuid
@@ -12,7 +13,10 @@ from argon2.exceptions import InvalidHashError, VerificationError
 
 from app.core.config import get_settings
 
-_hasher = PasswordHasher()  # argon2id with library defaults (t=3, m=64MiB, p=4)
+# Argon2id with OWASP's recommended baseline (m=19 MiB, t=2, p=1). The library default
+# (m=64 MiB, t=3, p=4) cost 215 ms of CPU per login on the test laptop and was the
+# load-test bottleneck; this costs 32 ms. See docs/adr/0005-argon2-parameters.md.
+_hasher = PasswordHasher(time_cost=2, memory_cost=19_456, parallelism=1)
 
 # Used to keep login timing similar whether or not the email exists.
 _DUMMY_HASH = _hasher.hash("timing-equaliser-not-a-real-password")
@@ -20,6 +24,27 @@ _DUMMY_HASH = _hasher.hash("timing-equaliser-not-a-real-password")
 
 def hash_password(password: str) -> str:
     return _hasher.hash(password)
+
+
+# Hashing is CPU-heavy by design. Run on the event loop it would stall every other request
+# on this worker, so async callers offload it to a thread; a per-process semaphore bounds
+# how many run at once so CPU and memory use stay predictable under a login burst.
+_HASH_SLOTS = asyncio.Semaphore(2)
+
+
+async def hash_password_async(password: str) -> str:
+    async with _HASH_SLOTS:
+        return await asyncio.to_thread(hash_password, password)
+
+
+async def verify_password_async(password_hash: str | None, password: str) -> bool:
+    async with _HASH_SLOTS:
+        return await asyncio.to_thread(verify_password, password_hash, password)
+
+
+def needs_rehash(password_hash: str) -> bool:
+    """True for hashes made with older parameters; they are upgraded at next login."""
+    return _hasher.check_needs_rehash(password_hash)
 
 
 def verify_password(password_hash: str | None, password: str) -> bool:

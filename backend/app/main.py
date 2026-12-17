@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 
 from app.api.middleware import request_context, security_headers
 from app.api.routes import admin, auth, bookings, health, payments, venues
@@ -57,6 +58,15 @@ async def validation_error_handler(_: Request, exc: RequestValidationError) -> J
     # Echo field locations and messages only, never the submitted values (could be passwords).
     fields = [{"loc": list(e["loc"]), "msg": e["msg"]} for e in exc.errors()]
     return _error(422, "validation_error", "Invalid request", fields=fields)
+
+
+@app.exception_handler(PoolTimeout)
+async def overloaded_handler(_: Request, exc: PoolTimeout) -> JSONResponse:
+    """Defined overload behaviour: shed load quickly instead of a 30 s hang and a 500."""
+    log.warning("db_pool_exhausted")
+    response = _error(503, "overloaded", "We're very busy right now, please retry in a moment")
+    response.headers["Retry-After"] = "2"
+    return response
 
 
 @app.exception_handler(Exception)

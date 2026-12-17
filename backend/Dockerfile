@@ -27,5 +27,7 @@ USER appuser
 
 EXPOSE 8000
 # Multiprocess Prometheus metrics: each uvicorn worker writes here; /metrics aggregates.
+# --timeout-keep-alive 75 outlives nginx's 60 s upstream keepalive, so nginx never reuses
+# a connection uvicorn has just closed (that race showed up as 502s under load).
 ENV PROMETHEUS_MULTIPROC_DIR=/tmp/prometheus
-CMD ["sh", "-c", "rm -rf $PROMETHEUS_MULTIPROC_DIR && mkdir -p $PROMETHEUS_MULTIPROC_DIR && alembic upgrade head && python -m app.seed && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2 --proxy-headers --forwarded-allow-ips='*' --no-access-log"]
+CMD ["sh", "-c", "rm -rf $PROMETHEUS_MULTIPROC_DIR && mkdir -p $PROMETHEUS_MULTIPROC_DIR && alembic upgrade head && python -m app.seed && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers ${WEB_CONCURRENCY:-4} --proxy-headers --forwarded-allow-ips='*' --timeout-keep-alive 75 --no-access-log"]

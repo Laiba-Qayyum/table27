@@ -17,6 +17,8 @@ x-api-env: &api-env
   SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-dev-only-demo-pass}
   TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
   PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8080}
+  # API worker processes (CPU-bound; see loadtest/README.md for how this was chosen).
+  WEB_CONCURRENCY: ${WEB_CONCURRENCY:-4}
   # Raised only for load tests (one k6 container = one IP); see loadtest/README.md.
   RATE_LIMIT_AUTH_PER_MINUTE: ${RATE_LIMIT_AUTH_PER_MINUTE:-10}
   RATE_LIMIT_HOLD_PER_MINUTE: ${RATE_LIMIT_HOLD_PER_MINUTE:-20}

@@ -13,6 +13,9 @@ os.environ["PAYMENT_PROVIDER"] = "mock"
 # The suite signs up hundreds of users from one IP; STRIDE tests lower these explicitly.
 os.environ["RATE_LIMIT_AUTH_PER_MINUTE"] = "100000"
 os.environ["RATE_LIMIT_HOLD_PER_MINUTE"] = "100000"
+# The 500-way race test puts 500 requests on one process's pool at once; give every one
+# time to reach a decision (production sheds load after 5 s with 503 instead).
+os.environ["DB_POOL_TIMEOUT_SECONDS"] = "120"
 
 from collections.abc import AsyncIterator  # noqa: E402
 

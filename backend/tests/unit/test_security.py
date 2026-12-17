@@ -80,3 +80,26 @@ def test_refresh_token_stored_only_as_hash() -> None:
     raw, hashed = security.new_refresh_token()
     assert raw != hashed and len(hashed) == 64
     assert security.hash_refresh_token(raw) == hashed
+
+
+async def test_password_hashing_does_not_block_the_event_loop() -> None:
+    """Regression test for the load-test bottleneck: while Argon2 runs, other coroutines
+    on the same loop must keep getting scheduled."""
+    import asyncio
+    import time
+
+    ticks = 0
+
+    async def heartbeat() -> None:
+        nonlocal ticks
+        while True:
+            ticks += 1
+            await asyncio.sleep(0.005)
+
+    beat = asyncio.create_task(heartbeat())
+    start = time.perf_counter()
+    await security.hash_password_async("correct-horse-battery")
+    elapsed = time.perf_counter() - start
+    beat.cancel()
+    # A blocked loop would give ~1 tick for the whole hash.
+    assert ticks >= max(3, int(elapsed / 0.005) // 4)

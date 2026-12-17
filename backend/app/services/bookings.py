@@ -54,6 +54,14 @@ async def create_hold(session: AsyncSession, user_id: uuid.UUID, table_id: uuid.
     if not await queue.is_admitted(table.venue_id, user_id):
         raise Forbidden("Join the queue for this venue first")
 
+    # Fast path without locks: once a table is taken, most attempts on it would otherwise
+    # queue on the row lock just to learn that, holding a DB connection while they wait.
+    # The authoritative check is repeated below, under the lock.
+    if await bookings_repo.has_live_booking(session, table_id, now_utc()):
+        await session.rollback()
+        HOLD_ATTEMPTS.labels("conflict_fast").inc()
+        raise Conflict("Sorry, this table was just taken")
+
     if await users_repo.lock_by_id(session, user_id) is None:  # serialises this user's holds
         raise NotFound("User not found")
     await venues_repo.lock_table(session, table_id)  # serialises this table

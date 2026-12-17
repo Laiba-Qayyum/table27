@@ -34,7 +34,7 @@ async def _issue_tokens(session: AsyncSession, user: User) -> TokenPair:
 
 async def signup(session: AsyncSession, email: str, password: str) -> TokenPair:
     email = normalise_email(email)
-    user = users_repo.add(session, email, security.hash_password(password))
+    user = users_repo.add(session, email, await security.hash_password_async(password))
     try:
         await session.flush()
     except IntegrityError as exc:
@@ -49,11 +49,16 @@ async def signup(session: AsyncSession, email: str, password: str) -> TokenPair:
 async def login(session: AsyncSession, email: str, password: str) -> TokenPair:
     user = await users_repo.get_by_email(session, normalise_email(email))
     # verify_password always runs Argon2, so response time doesn't reveal whether the email exists.
-    if not security.verify_password(user.password_hash if user else None, password) or not user:
+    password_ok = await security.verify_password_async(
+        user.password_hash if user else None, password
+    )
+    if not password_ok or not user:
         # Log only the domain: enough to spot credential stuffing, without storing typed emails.
         audit.record(session, "auth.login_failed", email_domain=email.rpartition("@")[2])
         await session.commit()
         raise Unauthorized("Invalid email or password")
+    if security.needs_rehash(user.password_hash):
+        user.password_hash = await security.hash_password_async(password)
     audit.record(session, "auth.login", actor_id=user.id, entity_type="user", entity_id=user.id)
     tokens = await _issue_tokens(session, user)
     await session.commit()
